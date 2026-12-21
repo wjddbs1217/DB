@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>회사규정 챗봇</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+      background: #f4f5f7;
+      color: #1f2328;
+    }
+    .wrap { max-width: 760px; margin: 32px auto; padding: 0 16px; }
+    .card {
+      background: #fff;
+      border: 1px solid #e1e4e8;
+      border-radius: 10px;
+      padding: 20px 24px;
+      margin-bottom: 16px;
+    }
+    h1 { font-size: 22px; margin: 0 0 16px; }
+    label { display: block; font-size: 14px; margin: 12px 0 4px; }
+    input, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      font: inherit;
+    }
+    button {
+      padding: 9px 16px;
+      border: none;
+      border-radius: 6px;
+      background: #2563eb;
+      color: #fff;
+      font: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button:disabled { opacity: 0.6; cursor: default; }
+    button.secondary { background: #e5e7eb; color: #1f2328; }
+    a { color: #2563eb; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .muted { color: #6b7280; font-size: 14px; }
+    .msg { font-size: 14px; min-height: 20px; margin-top: 10px; }
+    .msg.error { color: #b91c1c; }
+    .hidden { display: none; }
+
+    #chat-log {
+      height: 55vh;
+      min-height: 320px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 16px;
+    }
+    .bubble {
+      max-width: 85%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .bubble.user { align-self: flex-end; background: #2563eb; color: #fff; border-bottom-right-radius: 4px; }
+    .bubble.bot { align-self: flex-start; background: #f1f5f9; border-bottom-left-radius: 4px; }
+    .bubble.bot.error { background: #fef2f2; color: #b91c1c; }
+    .bubble.bot.pending { color: #6b7280; }
+    details.sources { margin-top: 8px; font-size: 13px; color: #4b5563; white-space: normal; }
+    details.sources summary { cursor: pointer; }
+    details.sources li { margin: 4px 0; }
+    .badge {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #eef2ff;
+      color: #3730a3;
+      font-size: 12px;
+      margin-right: 4px;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 12px; }
+    .chip {
+      background: #fff;
+      color: #1f2328;
+      border: 1px solid #d0d7de;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 13px;
+    }
+    #ask-form { display: flex; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid #e1e4e8; }
+    #question { flex: 1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- 로그인 화면 -->
+    <div id="login-view" class="card hidden">
+      <h1>회사규정 챗봇 로그인</h1>
+      <form id="login-form">
+        <label for="email">이메일</label>
+        <input id="email" type="email" autocomplete="username" required />
+        <label for="password">비밀번호</label>
+        <input id="password" type="password" autocomplete="current-password" required />
+        <div style="margin-top:16px"><button id="login-btn" type="submit">로그인</button></div>
+        <div id="login-msg" class="msg"></div>
+      </form>
+    </div>
+
+    <!-- 챗봇 화면 -->
+    <div id="chat-view" class="hidden">
+      <div class="card row">
+        <div>
+          <h1 style="margin:0">회사규정 챗봇</h1>
+          <div id="who" class="muted"></div>
+        </div>
+        <div class="row">
+          <a href="index.html">내 규정 관리</a>
+          <button id="logout-btn" class="secondary">로그아웃</button>
+        </div>
+      </div>
+
+      <div class="card" style="padding:0">
+        <div id="chat-log"></div>
+        <div id="chips" class="chips">
+          <button class="chip" type="button">연차휴가는 며칠이야?</button>
+          <button class="chip" type="button">USB를 업무용 PC에 꽂아도 돼?</button>
+          <button class="chip" type="button">출장비 정산 기한은?</button>
+        </div>
+        <form id="ask-form">
+          <input id="question" type="text" maxlength="1000" placeholder="회사규정에 대해 물어보세요" autocomplete="off" required />
+          <button id="ask-btn" type="submit">보내기</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://lwlgziajuqngcofwwhgg.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_O82WAa6_5buC_RW7aRHjLQ_GF_h0IV2";
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const $ = (id) => document.getElementById(id);
+    const log = $("chat-log");
+
+    // ---- 로그인 / 로그아웃 ----
+    $("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("login-btn").disabled = true;
+      $("login-msg").className = "msg";
+      $("login-msg").textContent = "로그인 중…";
+      const { error } = await db.auth.signInWithPassword({
+        email: $("email").value.trim(),
+        password: $("password").value,
+      });
+      $("login-btn").disabled = false;
+      $("login-msg").textContent = error ? "로그인 실패: " + error.message : "";
+      if (error) $("login-msg").className = "msg error";
+    });
+
+    $("logout-btn").addEventListener("click", () => db.auth.signOut());
+
+    db.auth.onAuthStateChange((_event, session) => {
+      setTimeout(() => render(session), 0);
+    });
+
+    function render(session) {
+      if (!session) {
+        $("chat-view").classList.add("hidden");
+        $("login-view").classList.remove("hidden");
+        $("password").value = "";
+        log.innerHTML = "";
+        return;
+      }
+      $("login-view").classList.add("hidden");
+      $("chat-view").classList.remove("hidden");
+      const name = session.user.user_metadata?.name;
+      $("who").textContent = (name ? name + " · " : "") + session.user.email;
+      if (!log.children.length) {
+        addBubble("bot", "안녕하세요! 인사·보안·행정 규정에 대해 궁금한 점을 물어보세요.");
+      }
+      $("question").focus();
+    }
+
+    // ---- 채팅 ----
+    function addBubble(role, text, extraClass) {
+      const b = document.createElement("div");
+      b.className = "bubble " + role + (extraClass ? " " + extraClass : "");
+      b.textContent = text;
+      log.appendChild(b);
+      log.scrollTop = log.scrollHeight;
+      return b;
+    }
+
+    function addSources(bubble, sources) {
+      if (!sources?.length) return;
+      const d = document.createElement("details");
+      d.className = "sources";
+      const s = document.createElement("summary");
+      s.textContent = "참고한 규정 " + sources.length + "개";
+      const ul = document.createElement("ul");
+      sources.forEach((src) => {
+        const li = document.createElement("li");
+        const badge = document.createElement("span");
+        badge.className = "badge";
+        badge.textContent = src.category ?? "미분류";
+        li.append(badge, document.createTextNode(src.text + " (유사도 " + src.similarity + ")"));
+        ul.appendChild(li);
+      });
+      d.append(s, ul);
+      bubble.appendChild(d);
+    }
+
+    async function ask(question) {
+      question = question.trim();
+      if (!question) return;
+      addBubble("user", question);
+      $("question").value = "";
+      $("ask-btn").disabled = true;
+      const pending = addBubble("bot", "규정을 찾아보는 중…", "pending");
+
+      const { data, error } = await db.functions.invoke("rules-chat", { body: { question } });
+
+      pending.remove();
+      $("ask-btn").disabled = false;
+      $("question").focus();
+
+      if (error) {
+        let detail = error.message;
+        try { detail = (await error.context.json()).error ?? detail; } catch (_) {}
+        addBubble("bot", "답변을 가져오지 못했습니다: " + detail, "error");
+        return;
+      }
+      const b = addBubble("bot", data.answer);
+      addSources(b, data.sources);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    $("ask-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      ask($("question").value);
+    });
+
+    document.querySelectorAll(".chip").forEach((c) =>
+      c.addEventListener("click", () => ask(c.textContent))
+    );
+  </script>
+</body>
+</html>

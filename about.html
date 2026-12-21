@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>고정윤 | 자기소개</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f7f7f5;
+      --card: #ffffff;
+      --ink: #1c1d1f;
+      --muted: #6b6f76;
+      --line: #e6e6e1;
+      --accent: #2f5bea;
+      --accent-soft: #eef2fe;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Pretendard", system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+      line-height: 1.7;
+    }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 0 20px; }
+
+    /* 예시 데이터 안내 */
+    .notice {
+      background: #fff7e6;
+      border-bottom: 1px solid #f3dfb5;
+      color: #7a5300;
+      font-size: 14px;
+      padding: 8px 0;
+      text-align: center;
+    }
+
+    /* 상단 */
+    header.hero { padding: 72px 0 40px; }
+    .hero .eyebrow { color: var(--accent); font-weight: 600; font-size: 14px; letter-spacing: .02em; }
+    .hero h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.25; margin: 8px 0 16px; }
+    .hero p { color: var(--muted); font-size: 17px; max-width: 620px; margin: 0 0 24px; }
+    .hero .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 10px 18px; border-radius: 999px; border: 1px solid var(--line);
+      background: var(--card); color: var(--ink); font: inherit; font-size: 15px;
+      text-decoration: none; cursor: pointer;
+    }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    nav.sections { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 28px; }
+    nav.sections a {
+      font-size: 14px; color: var(--muted); text-decoration: none;
+      padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--card);
+    }
+    nav.sections a:hover { color: var(--accent); border-color: var(--accent); }
+
+    /* 소개 카드 */
+    section.group { margin-bottom: 36px; scroll-margin-top: 20px; }
+    section.group h2 { font-size: 15px; color: var(--accent); margin: 0 0 12px; font-weight: 700; }
+    .card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+      padding: 20px 22px; margin-bottom: 12px;
+    }
+    .card h3 { margin: 0 0 6px; font-size: 18px; }
+    .card p { margin: 0; color: #3b3e44; white-space: pre-line; }
+    .status { color: var(--muted); padding: 24px 0; }
+    footer { color: var(--muted); font-size: 13px; padding: 40px 0 120px; text-align: center; }
+
+    /* 챗봇 */
+    #chat-toggle {
+      position: fixed; right: 24px; bottom: 24px; z-index: 20;
+      border: none; border-radius: 999px; padding: 14px 20px;
+      background: var(--accent); color: #fff; font: inherit; font-weight: 600;
+      box-shadow: 0 8px 24px rgba(47, 91, 234, .35); cursor: pointer;
+    }
+    #chat-panel {
+      position: fixed; right: 24px; bottom: 88px; z-index: 20;
+      width: min(380px, calc(100vw - 32px)); height: min(560px, calc(100vh - 120px));
+      background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+      box-shadow: 0 16px 48px rgba(0, 0, 0, .14);
+      display: none; flex-direction: column; overflow: hidden;
+    }
+    #chat-panel.open { display: flex; }
+    .chat-head {
+      padding: 14px 16px; border-bottom: 1px solid var(--line);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .chat-head strong { font-size: 15px; }
+    .chat-head small { display: block; color: var(--muted); font-size: 12px; }
+    .chat-head button { border: none; background: none; font-size: 20px; color: var(--muted); cursor: pointer; }
+    #chat-log { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .bubble {
+      max-width: 85%; padding: 9px 13px; border-radius: 14px; font-size: 14.5px;
+      line-height: 1.55; white-space: pre-wrap; word-break: break-word;
+    }
+    .bubble.user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+    .bubble.bot { align-self: flex-start; background: #f1f2f4; border-bottom-left-radius: 4px; }
+    .bubble.bot.pending { color: var(--muted); }
+    .bubble.bot.error { background: #fdf0f0; color: #a61b1b; }
+    .bubble .refs { margin-top: 6px; font-size: 12px; color: var(--muted); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 10px; }
+    .chip {
+      border: 1px solid var(--line); background: var(--card); border-radius: 999px;
+      padding: 5px 11px; font: inherit; font-size: 13px; cursor: pointer;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+    #chat-form { display: flex; gap: 8px; padding: 10px 12px 12px; border-top: 1px solid var(--line); }
+    #chat-input {
+      flex: 1; border: 1px solid var(--line); border-radius: 999px; padding: 9px 14px; font: inherit; font-size: 14px;
+    }
+    #chat-input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+    #chat-send {
+      border: none; border-radius: 999px; padding: 0 16px; background: var(--accent); color: #fff;
+      font: inherit; font-size: 14px; cursor: pointer;
+    }
+    #chat-send:disabled { opacity: .5; cursor: default; }
+  </style>
+</head>
+<body>
+  <div class="notice">지금 보이는 학력·기술·활동 등은 예시 내용입니다. 실제 정보로 바꿔 주세요.</div>
+
+  <div class="wrap">
+    <header class="hero">
+      <div class="eyebrow">ABOUT ME</div>
+      <h1 id="hero-title">안녕하세요, 고정윤입니다</h1>
+      <p id="hero-text">소개를 불러오는 중…</p>
+      <div class="actions">
+        <button class="btn primary" type="button" id="hero-chat">챗봇에게 물어보기</button>
+        <a class="btn" href="#group-연락처">연락하기</a>
+      </div>
+    </header>
+
+    <nav class="sections" id="section-nav"></nav>
+    <main id="profile"><div class="status">불러오는 중…</div></main>
+
+    <footer>이 페이지의 내용과 챗봇 답변은 Supabase에 저장된 소개 정보를 바탕으로 합니다.</footer>
+  </div>
+
+  <!-- 챗봇 -->
+  <button id="chat-toggle" type="button">💬 저에 대해 물어보세요</button>
+  <div id="chat-panel" role="dialog" aria-label="자기소개 챗봇">
+    <div class="chat-head">
+      <div>
+        <strong>고정윤 소개 챗봇</strong>
+        <small>소개 정보에 있는 내용만 답해요</small>
+      </div>
+      <button type="button" id="chat-close" aria-label="닫기">×</button>
+    </div>
+    <div id="chat-log"></div>
+    <div class="chips" id="chips">
+      <button class="chip" type="button">어떤 사람이야?</button>
+      <button class="chip" type="button">무슨 기술을 쓸 줄 알아?</button>
+      <button class="chip" type="button">어떤 프로젝트 했어?</button>
+    </div>
+    <form id="chat-form">
+      <input id="chat-input" type="text" maxlength="500" placeholder="궁금한 점을 입력하세요" autocomplete="off" />
+      <button id="chat-send" type="submit">보내기</button>
+    </form>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://lwlgziajuqngcofwwhgg.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_O82WAa6_5buC_RW7aRHjLQ_GF_h0IV2";
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const $ = (id) => document.getElementById(id);
+
+    // ---- 소개 내용 불러오기 ----
+    async function loadProfile() {
+      const main = $("profile");
+      const { data, error } = await db
+        .from("profile")
+        .select("id, section, title, content, sort_order")
+        .order("sort_order");
+
+      if (error) {
+        main.innerHTML = "";
+        const s = document.createElement("div");
+        s.className = "status";
+        s.textContent = "소개를 불러오지 못했습니다: " + error.message;
+        main.appendChild(s);
+        return;
+      }
+
+      // 첫 번째 '소개' 항목은 상단에 크게 표시
+      const intro = data.find((r) => r.section === "소개");
+      if (intro) {
+        $("hero-title").textContent = intro.title;
+        $("hero-text").textContent = intro.content;
+      } else {
+        $("hero-text").textContent = "";
+      }
+
+      // 나머지는 section 순서대로 묶어서 표시
+      const groups = new Map();
+      data.filter((r) => r !== intro).forEach((r) => {
+        if (!groups.has(r.section)) groups.set(r.section, []);
+        groups.get(r.section).push(r);
+      });
+
+      main.innerHTML = "";
+      $("section-nav").innerHTML = "";
+      for (const [section, rows] of groups) {
+        const id = "group-" + section;
+        const link = document.createElement("a");
+        link.href = "#" + id;
+        link.textContent = section;
+        $("section-nav").appendChild(link);
+
+        const sec = document.createElement("section");
+        sec.className = "group";
+        sec.id = id;
+        const h2 = document.createElement("h2");
+        h2.textContent = section;
+        sec.appendChild(h2);
+        rows.forEach((r) => {
+          const card = document.createElement("div");
+          card.className = "card";
+          const h3 = document.createElement("h3");
+          h3.textContent = r.title;
+          const p = document.createElement("p");
+          p.textContent = r.content;
+          card.append(h3, p);
+          sec.appendChild(card);
+        });
+        main.appendChild(sec);
+      }
+    }
+    loadProfile();
+
+    // ---- 챗봇 ----
+    const panel = $("chat-panel");
+    const log = $("chat-log");
+
+    function openChat() {
+      panel.classList.add("open");
+      if (!log.children.length) {
+        addBubble("bot", "안녕하세요! 고정윤님에 대해 궁금한 점을 물어보세요.");
+      }
+      $("chat-input").focus();
+    }
+    $("chat-toggle").addEventListener("click", () =>
+      panel.classList.contains("open") ? panel.classList.remove("open") : openChat()
+    );
+    $("hero-chat").addEventListener("click", openChat);
+    $("chat-close").addEventListener("click", () => panel.classList.remove("open"));
+
+    function addBubble(role, text, extra) {
+      const b = document.createElement("div");
+      b.className = "bubble " + role + (extra ? " " + extra : "");
+      b.textContent = text;
+      log.appendChild(b);
+      log.scrollTop = log.scrollHeight;
+      return b;
+    }
+
+    let busy = false;
+    async function ask(question) {
+      question = question.trim();
+      if (!question || busy) return;
+      busy = true;
+      $("chat-send").disabled = true;
+      $("chat-input").value = "";
+      addBubble("user", question);
+      const pending = addBubble("bot", "생각하는 중…", "pending");
+
+      const { data, error } = await db.functions.invoke("profile-chat", { body: { question } });
+      pending.remove();
+      busy = false;
+      $("chat-send").disabled = false;
+      $("chat-input").focus();
+
+      if (error) {
+        let msg = "답변을 가져오지 못했어요. 잠시 후 다시 시도해 주세요.";
+        try { msg = (await error.context.json()).error ?? msg; } catch (_) {}
+        addBubble("bot", msg, "error");
+        return;
+      }
+      const b = addBubble("bot", data.answer);
+      if (data.sources?.length) {
+        const refs = document.createElement("div");
+        refs.className = "refs";
+        refs.textContent = "참고: " + data.sources.map((s) => s.title).join(", ");
+        b.appendChild(refs);
+      }
+      log.scrollTop = log.scrollHeight;
+    }
+
+    $("chat-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      ask($("chat-input").value);
+    });
+    document.querySelectorAll(".chip").forEach((c) =>
+      c.addEventListener("click", () => ask(c.textContent))
+    );
+  </script>
+</body>
+</html>
